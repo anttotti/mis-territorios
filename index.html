@@ -1,11 +1,11 @@
-index.html
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Paseo de la Amistad</title>
+    <title>Paseo de la Amistad - Sistema de Territorios</title>
     
+    <!-- Scripts Externos -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -17,16 +17,20 @@ index.html
         body { 
             font-family: 'Plus Jakarta Sans', sans-serif; 
             background-color: #f8fafc;
+            margin: 0;
+            overscroll-behavior: none;
         }
 
         #map { height: 45vh; width: 100%; z-index: 10; border-bottom: 2px solid #e2e8f0; }
 
+        /* Marcadores */
         .custom-marker {
             display: flex; align-items: center; justify-content: center;
-            border-radius: 12px; color: white; font-weight: 800; font-size: 11px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            border-radius: 10px; color: white; font-weight: 800; font-size: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
             width: 32px !important; height: 32px !important;
             border: 2px solid white;
+            transition: transform 0.2s;
         }
 
         .status-pending { background-color: #f59e0b !important; }
@@ -34,95 +38,112 @@ index.html
         .status-completed { background-color: #10b981 !important; }
 
         .user-location-marker {
-            background-color: #ef4444; border: 3px solid white; border-radius: 50%;
+            background-color: #ef4444; border: 2px solid white; border-radius: 50%;
             box-shadow: 0 0 15px rgba(239, 68, 68, 0.6); animation: pulse 2s infinite;
         }
 
         @keyframes pulse {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0px rgba(239, 68, 68, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0px rgba(239, 68, 68, 0); }
+            0% { transform: scale(0.95); opacity: 1; }
+            70% { transform: scale(1.3); opacity: 0.5; }
+            100% { transform: scale(0.95); opacity: 1; }
         }
 
         .bg-guinda { background-color: #800020; }
         .text-guinda { color: #800020; }
-        .border-guinda { border-color: #800020; }
 
         .modal-overlay { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); }
-        .animate-slide-up { animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+        .animate-slide-up { animation: slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
         @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
-        .status-btn { border: 2px solid #f1f5f9; transition: all 0.2s; }
-        .status-btn.active { border-color: #800020; background-color: #fff5f5; }
+        .status-btn { border: 2px solid transparent; transition: all 0.2s; }
+        .status-btn.active { border-color: #800020; transform: scale(1.05); }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
-<body class="pb-10">
+<body class="pb-24">
 
-    <header class="bg-white px-5 py-4 flex items-center justify-between sticky top-0 z-[1000] shadow-sm">
+    <!-- Header -->
+    <header class="bg-white px-4 py-4 flex items-center justify-between sticky top-0 z-[1000] shadow-sm">
         <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-guinda rounded-xl flex items-center justify-center shadow-lg">
-                <i data-lucide="map" class="w-5 h-5 text-white"></i>
+            <div class="w-10 h-10 bg-guinda rounded-xl flex items-center justify-center shadow-lg shadow-red-900/20">
+                <i data-lucide="map" class="w-6 h-6 text-white"></i>
             </div>
             <div>
-                <h1 class="text-[13px] font-black text-slate-900 leading-tight uppercase">Paseo de la Amistad</h1>
-                <p class="text-[9px] text-slate-500 font-bold uppercase tracking-widest">Territorios</p>
+                <h1 class="text-sm font-black text-slate-900 leading-tight uppercase tracking-tight">Paseo de la Amistad</h1>
+                <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Territorios Activos</p>
             </div>
         </div>
-        <button onclick="centerOnUser()" class="p-2.5 bg-slate-100 rounded-xl text-slate-600 active:scale-90 transition-transform">
-            <i data-lucide="crosshair" class="w-5 h-5"></i>
-        </button>
+        <div class="flex gap-2">
+            <button onclick="alternarSatelite()" id="btn-satelite" class="p-2.5 bg-slate-100 rounded-xl text-slate-600 active:bg-slate-200 transition-colors">
+                <i data-lucide="layers" class="w-5 h-5"></i>
+            </button>
+            <button onclick="centerOnUser()" class="p-2.5 bg-slate-100 rounded-xl text-slate-600 active:bg-slate-200 transition-colors">
+                <i data-lucide="navigation" class="w-5 h-5"></i>
+            </button>
+        </div>
     </header>
 
+    <!-- Mapa -->
     <div id="map"></div>
 
+    <!-- Contenido -->
     <main class="p-4 space-y-5">
         <div class="flex gap-2 overflow-x-auto no-scrollbar py-1">
-            <button onclick="setFilter('all')" class="filter-btn active bg-slate-900 text-white px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase whitespace-nowrap">Todos</button>
-            <button onclick="setFilter('1')" class="filter-btn bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase whitespace-nowrap">Territorio 1</button>
-            <button onclick="setFilter('7')" class="filter-btn bg-white border border-slate-200 text-slate-600 px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase whitespace-nowrap">Territorio 7</button>
+            <button onclick="setFilter('all')" class="filter-btn active bg-slate-900 text-white px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap shadow-md">Todos</button>
+            <button onclick="setFilter('1')" class="filter-btn bg-white border border-slate-200 text-slate-500 px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap">Territorio 1</button>
+            <button onclick="setFilter('7')" class="filter-btn bg-white border border-slate-200 text-slate-500 px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap">Territorio 7</button>
         </div>
 
-        <div id="blocks-list" class="grid grid-cols-1 gap-3"></div>
+        <div id="blocks-list" class="grid grid-cols-1 gap-3">
+            <!-- Cargando datos dinámicos -->
+        </div>
     </main>
 
+    <!-- Modal -->
     <div id="modal" class="fixed inset-0 z-[2000] hidden flex items-end justify-center modal-overlay p-0">
-        <div class="bg-white rounded-t-[2.5rem] w-full max-w-lg p-8 space-y-6 animate-slide-up relative border-t-8 border-guinda">
+        <div class="bg-white rounded-t-[2.5rem] w-full max-w-lg p-7 space-y-6 animate-slide-up relative shadow-2xl">
+            <div class="w-16 h-1.5 bg-slate-200 rounded-full mx-auto mb-2 opacity-50"></div>
+            
             <div class="flex justify-between items-start">
                 <div>
-                    <h3 id="modal-title" class="text-3xl font-black text-slate-900 tracking-tight">Manzana</h3>
-                    <p id="modal-subtitle" class="text-xs font-black text-guinda uppercase tracking-widest mt-1">TERRITORIO</p>
+                    <h3 id="modal-title" class="text-3xl font-black text-slate-900">Manzana</h3>
+                    <p id="modal-subtitle" class="text-[11px] font-black text-guinda uppercase tracking-[0.2em] mt-1">SISTEMA DE GESTIÓN</p>
                 </div>
-                <button onclick="closeModal()" class="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-400">
-                    <i data-lucide="x" class="w-5 h-5"></i>
+                <button onclick="closeModal()" class="p-3 bg-slate-100 rounded-full text-slate-500 hover:bg-slate-200 transition-colors">
+                    <i data-lucide="x" class="w-6 h-6"></i>
                 </button>
             </div>
 
-            <button onclick="navigateToManzana()" class="w-full py-4 bg-[#111827] text-white rounded-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-3 shadow-xl">
-                <i data-lucide="navigation" class="w-4 h-4"></i> IR A ESTA MANZANA
+            <!-- Botón Cómo Llegar -->
+            <button onclick="navigateToManzana()" class="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow-xl active:scale-95 transition-transform">
+                <i data-lucide="map-pinned" class="w-4 h-4"></i>
+                ¿Cómo llegar? (Google Maps)
             </button>
 
             <div class="grid grid-cols-3 gap-3">
-                <button onclick="setTempStatus('pending')" id="btn-pending" class="status-btn flex flex-col items-center gap-2 p-4 rounded-2xl bg-slate-50">
-                    <div class="w-2.5 h-2.5 rounded-full bg-amber-500"></div>
-                    <span class="text-[9px] font-black uppercase text-slate-600">Pendiente</span>
+                <button onclick="setTempStatus('pending')" id="btn-pending" class="status-btn flex flex-col items-center gap-3 p-4 rounded-2xl bg-slate-50">
+                    <div class="w-4 h-4 rounded-full bg-amber-500 shadow-lg shadow-amber-200"></div>
+                    <span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Pendiente</span>
                 </button>
-                <button onclick="setTempStatus('in-progress')" id="btn-in-progress" class="status-btn flex flex-col items-center gap-2 p-4 rounded-2xl bg-slate-50">
-                    <div class="w-2.5 h-2.5 rounded-full bg-blue-500"></div>
-                    <span class="text-[9px] font-black uppercase text-slate-600">En curso</span>
+                <button onclick="setTempStatus('in-progress')" id="btn-in-progress" class="status-btn flex flex-col items-center gap-3 p-4 rounded-2xl bg-slate-50">
+                    <div class="w-4 h-4 rounded-full bg-blue-500 shadow-lg shadow-blue-200"></div>
+                    <span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">En curso</span>
                 </button>
-                <button onclick="setTempStatus('completed')" id="btn-completed" class="status-btn flex flex-col items-center gap-2 p-4 rounded-2xl bg-slate-50">
-                    <div class="w-2.5 h-2.5 rounded-full bg-emerald-500"></div>
-                    <span class="text-[9px] font-black uppercase text-slate-600">Hecho</span>
+                <button onclick="setTempStatus('completed')" id="btn-completed" class="status-btn flex flex-col items-center gap-3 p-4 rounded-2xl bg-slate-50">
+                    <div class="w-4 h-4 rounded-full bg-emerald-500 shadow-lg shadow-emerald-200"></div>
+                    <span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Completado</span>
                 </button>
             </div>
 
             <div class="space-y-2">
-                <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Notas del territorio</label>
-                <textarea id="modal-notes" placeholder="Escribe notas aquí..." class="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-medium outline-none h-28 focus:ring-2 focus:ring-guinda/20 transition-all"></textarea>
+                <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest px-1">Notas del territorio</label>
+                <textarea id="modal-notes" placeholder="Ej: No estaban, perro bravo, volver lunes..." class="w-full bg-slate-50 border-2 border-transparent rounded-2xl p-4 text-sm font-bold text-slate-700 outline-none h-28 focus:border-guinda/10 focus:bg-white transition-all resize-none"></textarea>
             </div>
             
-            <button id="btn-save" onclick="saveChanges()" class="w-full py-5 bg-guinda text-white rounded-2xl font-black text-sm uppercase tracking-[0.2em] shadow-2xl active:scale-95 transition-all">
-                Actualizar Estado
+            <button id="btn-save" onclick="saveChanges()" class="w-full py-5 bg-guinda text-white rounded-2xl font-black text-sm uppercase tracking-[0.15em] shadow-xl shadow-red-900/20 active:scale-95 transition-transform">
+                Confirmar Cambios
             </button>
         </div>
     </div>
@@ -136,7 +157,7 @@ index.html
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'amistad-geo-app';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'paseo-amistad-app';
 
         const KML_DATA = [
             { id: '1F', territory: '1', lat: 25.7988414, lng: -100.3229076 },
@@ -178,59 +199,75 @@ index.html
         let map, markers = [], userMarker = null, userPos = null;
         let currentFilter = 'all';
         let currentEditingId = null, tempStatus = 'pending';
-        let unsubscribeData = null;
+        let isSatellite = false;
+        let currentUser = null;
+
+        const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
+        const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}');
 
         window.onload = async () => {
+            // Inicializar Mapa
             map = L.map('map', { zoomControl: false, attributionControl: false }).setView([25.797, -100.322], 16);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            streetLayer.addTo(map);
             lucide.createIcons();
 
+            // 1. Proceso de Autenticación
             const initAuth = async () => {
-              if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                await signInWithCustomToken(auth, __initial_auth_token);
-              } else {
-                await signInAnonymously(auth);
-              }
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (error) {
+                    console.error("Error de autenticación:", error);
+                }
             };
-            
-            initAuth().catch(console.error);
 
+            await initAuth();
+
+            // 2. Escuchar cambios de Auth y luego iniciar Firestore
             onAuthStateChanged(auth, (user) => {
+                currentUser = user;
                 if (user) {
-                    if (unsubscribeData) unsubscribeData();
-                    
-                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'manzanas');
-                    unsubscribeData = onSnapshot(colRef, (snap) => {
-                        snap.forEach(doc => {
-                            const idx = blocks.findIndex(b => b.id === doc.id);
-                            if (idx !== -1) {
-                                blocks[idx].status = doc.data().status || 'pending';
-                                blocks[idx].notes = doc.data().notes || '';
-                            }
-                        });
-                        renderUI();
-                    }, (error) => {
-                        console.error("Error en Snapshot:", error);
-                    });
+                    setupFirestoreListener();
                     startGPS();
                 }
             });
         };
 
+        function setupFirestoreListener() {
+            if (!currentUser) return;
+
+            // RUTA OBLIGATORIA SEGÚN REGLAS DE SEGURIDAD
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'manzanas');
+            
+            onSnapshot(colRef, (snap) => {
+                snap.forEach(doc => {
+                    const idx = blocks.findIndex(b => b.id === doc.id);
+                    if (idx !== -1) {
+                        blocks[idx].status = doc.data().status || 'pending';
+                        blocks[idx].notes = doc.data().notes || '';
+                    }
+                });
+                renderUI();
+            }, (error) => {
+                console.error("Error en el listener de Firestore:", error);
+            });
+        }
+
         function renderUI() {
             markers.forEach(m => map.removeLayer(m));
             markers = [];
             const list = document.getElementById('blocks-list');
+            if (!list) return;
             list.innerHTML = '';
 
             const filtered = currentFilter === 'all' ? blocks : blocks.filter(b => b.territory === currentFilter);
 
             filtered.forEach(b => {
-                const color = b.territory === '7' ? '#800020' : '#2563eb';
-                const statusClass = `status-${b.status}`;
-                
                 const icon = L.divIcon({
-                    html: `<div class="custom-marker ${statusClass}" style="border-color: ${color}">${b.id}</div>`,
+                    html: `<div class="custom-marker status-${b.status}">${b.id}</div>`,
                     className: '', iconSize: [32, 32], iconAnchor: [16, 16]
                 });
                 
@@ -238,18 +275,20 @@ index.html
                 markers.push(m);
 
                 const card = document.createElement('div');
-                card.className = "bg-white p-4 rounded-3xl border border-slate-100 flex items-center justify-between active:scale-95 transition-all shadow-sm";
-                card.onclick = () => { map.flyTo([b.lat, b.lng], 18); setTimeout(() => openModal(b.id), 300); };
+                card.className = "bg-white p-4 rounded-2xl border border-slate-100 flex items-center justify-between active:scale-[0.98] transition-all shadow-sm cursor-pointer";
+                card.onclick = () => { map.flyTo([b.lat, b.lng], 19); setTimeout(() => openModal(b.id), 400); };
                 card.innerHTML = `
                     <div class="flex items-center gap-4">
-                        <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-black text-white ${b.territory === '7' ? 'bg-guinda' : 'bg-blue-600'}">${b.id}</div>
+                        <div class="w-11 h-11 rounded-2xl flex items-center justify-center font-black text-xs text-white shadow-lg ${b.territory === '7' ? 'bg-guinda' : 'bg-blue-600'}">${b.id}</div>
                         <div>
-                            <p class="font-black text-slate-900 text-sm">Manzana ${b.id}</p>
-                            <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Territorio ${b.territory}</p>
+                            <p class="font-bold text-slate-900 text-[13px]">Manzana ${b.id}</p>
+                            <p class="text-[9px] text-slate-400 font-black uppercase tracking-widest mt-0.5">Territorio ${b.territory}</p>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2">
-                         <div class="w-2 h-2 rounded-full ${b.status === 'pending' ? 'bg-amber-500' : b.status === 'in-progress' ? 'bg-blue-500' : 'bg-emerald-500'}"></div>
+                    <div class="flex items-center gap-3">
+                         <div class="px-2 py-1 rounded-md text-[8px] font-black uppercase ${b.status === 'pending' ? 'bg-amber-100 text-amber-600' : b.status === 'in-progress' ? 'bg-blue-100 text-blue-600' : 'bg-emerald-100 text-emerald-600'}">
+                            ${b.status === 'pending' ? 'Pendiente' : b.status === 'in-progress' ? 'En curso' : 'Listo'}
+                         </div>
                          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
                     </div>
                 `;
@@ -271,32 +310,39 @@ index.html
         function setTempStatus(s) {
             tempStatus = s;
             ['pending', 'in-progress', 'completed'].forEach(st => {
-                document.getElementById('btn-' + st).classList.remove('active');
+                const el = document.getElementById('btn-' + st);
+                if (el) {
+                    el.classList.remove('active', 'bg-white', 'shadow-xl');
+                    el.classList.add('bg-slate-50');
+                }
             });
-            document.getElementById('btn-' + s).classList.add('active');
+            const activeEl = document.getElementById('btn-' + s);
+            if (activeEl) {
+                activeEl.classList.add('active', 'bg-white', 'shadow-xl');
+                activeEl.classList.remove('bg-slate-50');
+            }
         }
 
         async function saveChanges() {
-            if (!auth.currentUser || !currentEditingId) return;
+            if (!currentEditingId || !currentUser) return;
             const btn = document.getElementById('btn-save');
-            const originalText = btn.innerText;
-            btn.innerText = "GUARDANDO...";
             btn.disabled = true;
+            btn.innerText = "GUARDANDO...";
             
             try {
                 const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'manzanas', currentEditingId);
                 await setDoc(docRef, {
                     status: tempStatus,
                     notes: document.getElementById('modal-notes').value,
+                    updatedBy: currentUser.uid,
                     updatedAt: new Date().toISOString()
                 }, { merge: true });
                 closeModal();
             } catch (e) {
                 console.error("Error al guardar:", e);
-                btn.innerText = "ERROR - REINTENTAR";
             } finally {
                 btn.disabled = false;
-                btn.innerText = originalText;
+                btn.innerText = "Confirmar Cambios";
             }
         }
 
@@ -306,21 +352,32 @@ index.html
                     userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
                     if (!userMarker) {
                         userMarker = L.marker([userPos.lat, userPos.lng], { 
-                            icon: L.divIcon({ className: 'user-location-marker', iconSize: [16, 16], iconAnchor: [8, 8] }) 
+                            icon: L.divIcon({ className: 'user-location-marker', iconSize: [14, 14], iconAnchor: [7, 7] }) 
                         }).addTo(map);
                     } else { userMarker.setLatLng([userPos.lat, userPos.lng]); }
-                }, (err) => console.warn("GPS Error:", err), { enableHighAccuracy: true });
+                }, null, { enableHighAccuracy: true });
             }
         }
+
+        // Eventos Globales
+        window.navigateToManzana = () => {
+            const b = blocks.find(x => x.id === currentEditingId);
+            if (b) window.open(`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}&travelmode=walking`, '_blank');
+        };
+
+        window.alternarSatelite = () => {
+            if (isSatellite) { map.removeLayer(satelliteLayer); streetLayer.addTo(map); }
+            else { map.removeLayer(streetLayer); satelliteLayer.addTo(map); }
+            isSatellite = !isSatellite;
+        };
 
         window.setFilter = (t) => {
             currentFilter = t;
             document.querySelectorAll('.filter-btn').forEach(b => {
-                b.classList.remove('bg-slate-900', 'text-white');
-                b.classList.add('bg-white', 'text-slate-600');
+                b.classList.remove('active', 'bg-slate-900', 'text-white');
+                b.classList.add('bg-white', 'text-slate-500');
             });
-            event.target.classList.remove('bg-white', 'text-slate-600');
-            event.target.classList.add('bg-slate-900', 'text-white');
+            if (event) event.currentTarget.classList.add('active', 'bg-slate-900', 'text-white');
             renderUI();
         };
 
@@ -328,11 +385,6 @@ index.html
         window.saveChanges = saveChanges;
         window.setTempStatus = setTempStatus;
         window.centerOnUser = () => { if(userPos) map.flyTo([userPos.lat, userPos.lng], 18); };
-        window.navigateToManzana = () => {
-            if (!currentEditingId) return;
-            const b = blocks.find(x => x.id === currentEditingId);
-            window.open(`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}&travelmode=walking`);
-        };
     </script>
 </body>
 </html>
